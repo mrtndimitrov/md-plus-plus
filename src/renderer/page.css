@@ -1,0 +1,233 @@
+/* The typeset page of the in-app preview (and File > Print). The HTML/PDF
+   exports have their own look (src/export/export.css); code colours for both
+   are in syntax.css. Expects these custom properties on :root: --ink,
+   --graphite, --rule, --pencil, --tint, --desk, --font-serif, --font-mono. */
+
+/* As wide as the preview pane: no column of its own. */
+.page {
+  font: 17px/1.7 var(--font-serif);
+  font-optical-sizing: auto;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+.page > :first-child {
+  margin-top: 0;
+}
+
+.page h1,
+.page h2,
+.page h3,
+.page h4,
+.page h5,
+.page h6 {
+  margin: 1.8em 0 0.5em;
+  font-weight: 600;
+  line-height: 1.25;
+  hyphens: manual;
+}
+
+.page h1 {
+  font-size: 2.12em; /* 36px */
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.page h2 {
+  font-size: 1.41em; /* 24px */
+}
+
+.page h3 {
+  font-size: 1.24em; /* 21px */
+}
+
+.page h4 {
+  font-size: 1.06em; /* 18px */
+  font-style: italic;
+}
+
+.page h5,
+.page h6 {
+  font-size: 1em;
+  color: var(--graphite);
+}
+
+.page p,
+.page ul,
+.page ol,
+.page blockquote,
+.page pre,
+.page table,
+.page figure {
+  margin: 0 0 1.1em;
+}
+
+.page a {
+  color: var(--pencil);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+.page strong {
+  font-weight: 650;
+}
+
+.page ul,
+.page ol {
+  padding-left: 1.6em;
+}
+
+.page li + li,
+.page li > ul,
+.page li > ol {
+  margin-top: 0.3em;
+}
+
+.page li > ul,
+.page li > ol {
+  margin-bottom: 0;
+}
+
+/* Task lists */
+.page li:has(> input[type="checkbox"]),
+.page li:has(> p:first-child > input[type="checkbox"]) {
+  list-style: none;
+}
+
+.page li input[type="checkbox"] {
+  margin: 0 0.55em 0 -1.5em;
+  vertical-align: -0.1em;
+  accent-color: var(--pencil);
+}
+
+.page blockquote {
+  padding: 0 0 0 1.2em;
+  border-left: 3px solid var(--rule);
+  margin-left: 0;
+  color: var(--graphite);
+  font-style: italic;
+}
+
+.page hr {
+  height: 0;
+  margin: 2.4em auto;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  width: 30%;
+}
+
+.page img,
+.page video {
+  max-width: 100%;
+  height: auto;
+}
+
+.page code,
+.page kbd,
+.page samp {
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+}
+
+.page :not(pre) > code {
+  padding: 0.12em 0.35em;
+  border-radius: 4px;
+  background: var(--tint);
+}
+
+.page pre {
+  overflow: auto;
+  padding: 16px 18px;
+  border-radius: 6px;
+  background: var(--desk);
+  line-height: 1.55;
+  hyphens: none;
+}
+
+.page pre code {
+  font-size: 0.8em;
+}
+
+.page table {
+  display: block;
+  max-width: 100%;
+  overflow: auto;
+  border-collapse: collapse;
+  font-size: 0.92em;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+.page th,
+.page td {
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.page th {
+  border-bottom: 2px solid var(--ink);
+  font-weight: 600;
+}
+
+/* Column alignment from the Markdown (:--, :-:, --:) wins; headers default left. */
+.page th:not([align]) {
+  text-align: left;
+}
+
+/* Formulas (KaTeX, with its own fonts). KaTeX's 1.21em suits a small-eyed
+   Times; next to Literata's large x-height it looks oversized. A display
+   formula wider than the page scrolls on its own. */
+.page .katex {
+  font-size: 1.15em;
+  hyphens: manual;
+}
+
+.page .katex-display {
+  margin: 1.1em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.2em 0; /* room for tall delimiters, which overflow-y would clip */
+}
+
+/* A formula KaTeX can't read, or an unknown command in one (KaTeX's inline
+   #cc0000, too dark on the dark page). */
+.page .katex-error,
+.page .katex [style*="color:#cc0000"] {
+  color: var(--math-error, #b42318) !important;
+}
+
+/* On paper (PDF export and File › Print): nothing scrolls, so long code
+   lines wrap, and blocks avoid being split across pages. */
+@media print {
+  .page pre {
+    overflow: visible;
+    white-space: pre-wrap;
+  }
+
+  .page table {
+    display: table;
+    overflow: visible;
+  }
+
+  .page .katex-display {
+    overflow: visible;
+  }
+
+  .page pre,
+  .page img,
+  .page tr,
+  .page figure,
+  .page .katex-display {
+    break-inside: avoid;
+  }
+
+  .page h1,
+  .page h2,
+  .page h3,
+  .page h4,
+  .page h5,
+  .page h6 {
+    break-after: avoid;
+  }
+}

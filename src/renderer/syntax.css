@@ -1,0 +1,87 @@
+/* Syntax highlighting (highlight.js scopes): a proofreader's inks. Red for
+   keywords, green for strings, blue for literals, violet for types and
+   built-ins, sepia for attributes, keys and variables, graphite for comments.
+   Names being defined or called are set in semibold ink rather than another
+   colour. Shared by the preview and the HTML/PDF exports: light-dark(light,
+   dark), the exports always light (src/export/html.js writes the light one
+   out); Word export in src/export/code.js. Expects --ink and --graphite on an
+   ancestor. */
+
+:root {
+  --syntax-keyword: light-dark(#a3322a, #f2907f);
+  --syntax-string: light-dark(#2b6e3f, #8fcf9c);
+  --syntax-literal: light-dark(#2f5fd0, #86a8ff);
+  --syntax-type: light-dark(#6c3fa3, #c3a6f2);
+  --syntax-attr: light-dark(#875510, #dcb26c);
+}
+
+.hljs-comment,
+.hljs-quote {
+  color: var(--graphite);
+  font-style: italic;
+}
+
+.hljs-meta {
+  color: var(--graphite);
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-name,
+.hljs-doctag,
+.hljs-bullet,
+.hljs-variable.language_,
+.hljs-deletion {
+  color: var(--syntax-keyword);
+}
+
+.hljs-string,
+.hljs-regexp,
+.hljs-code,
+.hljs-addition {
+  color: var(--syntax-string);
+}
+
+.hljs-number,
+.hljs-literal,
+.hljs-symbol,
+.hljs-link {
+  color: var(--syntax-literal);
+}
+
+.hljs-type,
+.hljs-built_in {
+  color: var(--syntax-type);
+}
+
+.hljs-attr,
+.hljs-attribute,
+.hljs-variable,
+.hljs-template-variable,
+.hljs-selector-class,
+.hljs-selector-id,
+.hljs-selector-attr,
+.hljs-selector-pseudo {
+  color: var(--syntax-attr);
+}
+
+.hljs-title,
+.hljs-section,
+.hljs-strong {
+  font-weight: 600;
+}
+
+.hljs-title,
+.hljs-section,
+.hljs-subst {
+  color: var(--ink);
+}
+
+.hljs-emphasis {
+  font-style: italic;
+}
+
+.hljs-addition,
+.hljs-deletion {
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}

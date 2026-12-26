@@ -1,0 +1,1631 @@
+/* Editor's desk: the source is draft paper (cool grey, monospace), the
+   preview is the typeset page (white, Literata). One accent, the editor's
+   blue pencil, marks state: unsaved changes, focus, the active layout.
+   Preview typography lives in page.css, code colours in syntax.css.
+
+   Light and dark: each colour is light-dark(light, dark), and color-scheme
+   picks one. It follows the system, unless a theme is chosen: on the desktop
+   the main process sets the whole app's (prefers-color-scheme follows it), on
+   Android mobile-api.js sets data-theme. Printing is always light. */
+
+:root {
+  color-scheme: light dark;
+
+  --desk: light-dark(#eef0f2, #14161a);      /* chrome + source pane; main.js DESK too */
+  --paper: light-dark(#ffffff, #1b1e24);     /* preview page */
+  --ink: light-dark(#1c2230, #e2e5ea);       /* text */
+  --graphite: light-dark(#5d6470, #8d94a0);  /* secondary text */
+  --rule: light-dark(#d9dde3, #2b2f37);      /* dividers */
+  --pencil: light-dark(#2f5fd0, #86a8ff);    /* accent */
+  --pencil-ink: light-dark(#ffffff, #0e1426);
+  --tint: light-dark(#e3e7ed, #262a32);      /* hover, code backgrounds */
+  --selection: light-dark(rgb(47 95 208 / 0.18), rgb(134 168 255 / 0.24));
+  --reading: color-mix(in srgb, var(--pencil) 11%, var(--paper)); /* the paragraphs being read aloud */
+  --math-error: light-dark(#b42318, #ff9a8c); /* a formula KaTeX can't read (page.css) */
+  --ok: light-dark(#2b6e3f, #8fcf9c);         /* a check that went well */
+  --alert: light-dark(#b42318, #ff9a8c);      /* one that didn't */
+
+  --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-serif: "Literata Variable", Georgia, "Times New Roman", serif;
+  --font-mono: "IBM Plex Mono", "Cascadia Mono", Consolas, monospace;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  display: grid;
+  /* minmax(0, …): a long tab strip or file path scrolls or truncates instead
+     of widening the page. The second column is the summary panel's (none
+     while it is closed). */
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr auto;
+  overflow: hidden;
+  background: var(--desk);
+  color: var(--ink);
+  font: 13px/1.4 var(--font-ui);
+}
+
+::selection {
+  background: var(--selection);
+}
+
+:focus-visible {
+  outline: 2px solid var(--pencil);
+  outline-offset: 1px;
+}
+
+.editor,
+.preview-pane,
+.page pre,
+.page table {
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule) transparent;
+}
+
+/* ---------------------------------------------------------------- toolbar */
+
+.toolbar,
+.statusbar {
+  grid-column: 1 / -1;
+}
+
+.toolbar {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  min-height: 42px;
+  padding: 0 10px 0 4px;
+  border-bottom: 1px solid var(--rule);
+  user-select: none;
+}
+
+/* ------------------------------------------------------------------- tabs */
+
+/* One tab per open document: the file name set like a title (italic serif),
+   the active tab underlined with the blue pencil, right on the toolbar rule. */
+.tabs {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-bottom: -1px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tab {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 6px;
+  /* ~10 characters of the name, past that the strip scrolls; on a strip
+     narrower than that (a narrow window), the strip's width. */
+  min-width: min(128px, 100%);
+  max-width: 240px;
+  padding: 0 6px 0 14px;
+  color: var(--graphite);
+  font: italic 500 14.5px/1.2 var(--font-serif);
+  white-space: nowrap;
+  cursor: default;
+}
+
+/* Hairline between neighbouring tabs. */
+.tab + .tab::before {
+  content: "";
+  position: absolute;
+  top: 13px;
+  bottom: 13px;
+  left: 0;
+  border-left: 1px solid var(--rule);
+}
+
+.tab:hover,
+.tab[aria-selected="true"] {
+  color: var(--ink);
+}
+
+.tab[aria-selected="true"] {
+  box-shadow: inset 0 -2px 0 var(--pencil);
+}
+
+.tab:focus-visible {
+  outline-offset: -3px;
+}
+
+/* Arrows either side of the strip, only when the tabs don't all fit (app.js
+   sets .tabs-overflow); dimmed when there's nothing more that way. */
+.tab-scroll {
+  display: none;
+  flex: none;
+  align-self: center;
+  place-items: center;
+  width: 20px;
+  height: 30px;
+  padding: 0;
+  border-radius: 6px;
+  color: var(--graphite);
+}
+
+.tabs-overflow .tab-scroll {
+  display: grid;
+}
+
+.tab-scroll:hover {
+  color: var(--ink);
+}
+
+.tab-scroll:disabled {
+  opacity: 0.35;
+  background: none;
+  cursor: default;
+}
+
+.tab-scroll svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tab-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The folder, shown only when two open files share a name. */
+.tab-dir {
+  flex: none;
+  color: var(--graphite);
+  font: 11.5px var(--font-ui);
+}
+
+.tab-dir:empty {
+  display: none;
+}
+
+.tab-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 4px;
+  color: var(--graphite);
+  visibility: hidden;
+}
+
+.tab:hover .tab-close,
+.tab[aria-selected="true"] .tab-close,
+.tab.is-dirty .tab-close {
+  visibility: visible;
+}
+
+.tab-close:hover {
+  background: var(--tint);
+  color: var(--ink);
+}
+
+/* Unsaved changes: the blue-pencil dot holds the ×'s place until you point at it. */
+.tab-dot {
+  display: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--pencil);
+}
+
+.tab.is-dirty .tab-close:not(:hover) svg {
+  display: none;
+}
+
+.tab.is-dirty .tab-close:not(:hover) .tab-dot {
+  display: block;
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding-left: 16px;
+}
+
+/* File commands at the left: quiet graphite line icons, ink on hover. */
+.file-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 1px;
+  padding-left: 4px;
+}
+
+/* Divides the commands from the tabs. */
+.file-actions::after {
+  content: "";
+  width: 1px;
+  height: 20px;
+  margin-left: 7px;
+  background: var(--rule);
+}
+
+.toolbar-rule {
+  width: 1px;
+  height: 16px;
+  margin: 0 5px;
+  background: var(--rule);
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 6px;
+  color: var(--graphite);
+}
+
+.icon-button:hover {
+  color: var(--ink);
+}
+
+.icon-button:active {
+  background: var(--rule);
+}
+
+.icon-button svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Read aloud: a speaker, and while reading a blue-pencil stop square. */
+#btn-read .when-reading,
+#btn-read[aria-pressed="true"] .when-idle {
+  display: none;
+}
+
+#btn-read[aria-pressed="true"] .when-reading {
+  display: block;
+}
+
+#btn-read[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--pencil);
+}
+
+#btn-read .when-reading rect {
+  fill: currentColor;
+}
+
+/* Summarize: blue pencil while a summary is being written (a click stops it). */
+#btn-summarize[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--pencil);
+}
+
+/* Where the app can't summarize (Android), with the rule before it. */
+#btn-summarize[hidden],
+.toolbar-rule:has(+ #btn-summarize[hidden]) {
+  display: none;
+}
+
+/* Reading speed: "1×" in graphite beside the speaker, with a small chevron. */
+.speed-picker {
+  position: relative;
+  display: grid;
+  align-items: center;
+  color: var(--graphite);
+}
+
+.speed-picker:hover {
+  color: var(--ink);
+}
+
+.speed-picker select {
+  appearance: none;
+  height: 30px;
+  padding: 0 17px 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: 12.5px var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.speed-picker select:hover {
+  background: var(--tint);
+}
+
+.speed-picker option {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.speed-picker svg {
+  position: absolute;
+  right: 6px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  pointer-events: none;
+}
+
+button {
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--tint);
+}
+
+/* Export, among the file commands: a word rather than an icon, quiet like
+   them (graphite, ink on hover), with the chevron of its menu. */
+#btn-export {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 7px 0 8px;
+  border-radius: 6px;
+  color: var(--graphite);
+}
+
+#btn-export:hover {
+  color: var(--ink);
+}
+
+.view-switch {
+  display: flex;
+  padding: 2px;
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+}
+
+.view-switch button {
+  padding: 3px 10px;
+  color: var(--graphite);
+}
+
+.view-switch button[aria-checked="true"] {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: inset 0 -2px 0 var(--pencil);
+}
+
+/* Zoom: magnifiers either side of the percentage, which resets it. */
+.zoom {
+  display: flex;
+  align-items: center;
+}
+
+.zoom-level {
+  min-width: 46px;
+  height: 30px;
+  padding: 0 4px;
+  border-radius: 6px;
+  color: var(--graphite);
+  font: 12.5px var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.zoom-level:hover {
+  color: var(--ink);
+}
+
+.zoom .icon-button:disabled {
+  opacity: 0.35;
+  background: none;
+  cursor: default;
+}
+
+/* Theme: a moon while light, a sun while dark (app.js sets .is-dark). */
+#btn-theme .sun,
+#btn-theme.is-dark .moon {
+  display: none;
+}
+
+#btn-theme.is-dark .sun {
+  display: block;
+}
+
+/* A narrow window: still one row, at its usual height. The tabs make room
+   first (the strip scrolls), then the commands that are also in the menu bar,
+   with their keys: the zoom buttons and the theme, then Save As, the
+   read-aloud settings and closing tabs (each tab keeps its ×). Down to 800px
+   that leaves at least 100px of tabs between their arrows. */
+@media (max-width: 949px) {
+  .zoom,
+  #btn-theme {
+    display: none;
+  }
+}
+
+@media (max-width: 799px) {
+  .file-actions > [data-action="save-as"],
+  .file-actions > [data-action="read-settings"],
+  .file-actions > #btn-summarize,
+  .file-actions > .toolbar-rule:has(+ #btn-summarize),
+  .file-actions > [data-action="close-tab"],
+  .file-actions > [data-action="close-all"],
+  .file-actions > .toolbar-rule:has(+ [data-action="close-tab"]) {
+    display: none;
+  }
+}
+
+/* No room for two panes (app.js shows the preview for Split there). */
+@media (max-width: 599px) {
+  .view-switch [data-view="split"] {
+    display: none;
+  }
+}
+
+/* -------------------------------------------------------------- workspace */
+
+/* Split view: editor | 1px splitter | preview. --split is the editor's share,
+   set by app.js; clamp() keeps both panes at least 240px wide. */
+.workspace {
+  grid-row: 2;
+  grid-column: 1;
+  display: grid;
+  grid-template-columns:
+    minmax(0, clamp(240px, var(--split, 50%), calc(100% - 241px)))
+    1px
+    minmax(0, 1fr);
+  min-height: 0;
+}
+
+.workspace[data-view="editor"],
+.workspace[data-view="preview"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.workspace[data-view="editor"] .preview-pane,
+.workspace[data-view="editor"] .splitter,
+.workspace[data-view="preview"] .editor-pane,
+.workspace[data-view="preview"] .splitter {
+  display: none;
+}
+
+.pane {
+  min-width: 0;
+  min-height: 0;
+}
+
+.splitter {
+  position: relative;
+  z-index: 1;
+  background: var(--rule);
+  cursor: col-resize;
+  touch-action: none;
+}
+
+/* Wider grab area than the 1px line; leans right, away from the editor's scrollbar. */
+.splitter::before {
+  content: "";
+  position: absolute;
+  inset: 0 -5px 0 -2px;
+}
+
+/* Highlight while hovering (after a beat, so passing over doesn't flash), focused or dragging. */
+.splitter::after {
+  content: "";
+  position: absolute;
+  inset: 0 -1px;
+  background: var(--pencil);
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+
+.splitter:hover::after {
+  opacity: 1;
+  transition-delay: 150ms;
+}
+
+.splitter:focus-visible {
+  outline: none;
+}
+
+.splitter:focus-visible::after,
+body.resizing .splitter::after {
+  opacity: 1;
+  transition-delay: 0ms;
+}
+
+body.resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+
+.editor {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 28px 32px 40vh;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--ink);
+  caret-color: var(--pencil);
+  font: 14px/1.75 var(--font-mono);
+  font-size: calc(14px * var(--zoom, 1)); /* the zoom buttons (app.js) */
+  tab-size: 4;
+}
+
+/* Editors of the tabs in the background. */
+.editor[hidden] {
+  display: none;
+}
+
+/* Editor only: keep a readable column centred in the window. */
+.workspace[data-view="editor"] .editor {
+  padding-inline: max(32px, calc((100% - 84ch) / 2));
+}
+
+.editor::placeholder {
+  color: var(--graphite);
+}
+
+/* A hidden copy of the editor's text, where app.js measures how far down a
+   line is (to scroll the editor and the preview together). */
+.editor-mirror {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  box-sizing: border-box;
+  border: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* ----------------------------------------------------------------- find */
+
+:root {
+  --find-match: light-dark(rgb(245 190 30 / 0.42), rgb(240 190 60 / 0.3));
+  --find-current: light-dark(rgb(240 120 20 / 0.55), rgb(255 150 70 / 0.55));
+}
+
+.workspace,
+.editor-pane {
+  position: relative;
+}
+
+/* The bar and the editor's layers stack inside the document, under the
+   summary panel and the drop overlay. */
+.workspace {
+  isolation: isolate;
+}
+
+/* The editor's text over the matches' marks (its background is transparent). */
+.editor {
+  position: relative;
+  z-index: 1;
+}
+
+/* The marks under the editor's text: a copy of its text, wrapped as it is
+   (app.js copies its font, padding and width), the text itself invisible. */
+.find-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  border: 0;
+  color: transparent;
+  pointer-events: none;
+  user-select: none;
+}
+
+.find-layer mark {
+  border-radius: 2px;
+  background: var(--find-match);
+  color: transparent;
+}
+
+.find-layer mark.is-current {
+  background: var(--find-current);
+}
+
+/* An empty match (a regular expression such as ^): a thin line, taking no room. */
+.find-layer mark:empty {
+  margin-inline: -1px;
+  border-left: 2px solid var(--find-current);
+  background: none;
+}
+
+@media screen {
+  ::highlight(find-match) {
+    background-color: var(--find-match);
+  }
+
+  ::highlight(find-current) {
+    background-color: var(--find-current);
+  }
+}
+
+.find-bar {
+  position: absolute;
+  top: 8px;
+  right: 22px; /* clear of the scroll bar */
+  z-index: 3;
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+  max-width: calc(100% - 30px);
+  padding: 4px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--paper);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.14);
+}
+
+.find-bar[hidden] {
+  display: none;
+}
+
+.find-bar .icon-button {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+
+.find-expand svg {
+  transition: transform 120ms ease-out;
+}
+
+.find-expand[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+
+.find-rows {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.find-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.find-row[hidden] {
+  display: none;
+}
+
+.find-field {
+  display: flex;
+  align-items: center;
+  width: 280px;
+  min-width: 120px;
+  flex: 0 1 auto;
+  height: 28px;
+  padding-right: 2px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--desk);
+}
+
+.find-field:focus-within {
+  border-color: var(--pencil);
+  outline: 1px solid var(--pencil);
+}
+
+.find-field input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 8px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+}
+
+.find-field input::placeholder {
+  color: var(--graphite);
+  opacity: 0.8;
+}
+
+.find-field input[aria-invalid="true"] {
+  color: var(--alert);
+}
+
+.find-option {
+  flex: none;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 4px;
+  border-radius: 4px;
+  color: var(--graphite);
+  font: 12px/1 var(--font-mono);
+}
+
+.find-option[aria-pressed="true"] {
+  border-color: var(--pencil);
+  background: color-mix(in srgb, var(--pencil) 14%, transparent);
+  color: var(--pencil);
+}
+
+.find-word-icon {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.find-count {
+  flex: none;
+  min-width: 82px;
+  padding: 0 6px;
+  color: var(--graphite);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.find-count[data-state="bad"] {
+  color: var(--alert);
+}
+
+.find-action {
+  flex: none;
+  height: 28px;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+
+.find-bar .icon-button:disabled {
+  background: none;
+  cursor: default;
+  opacity: 0.4;
+}
+
+.find-action:disabled {
+  color: var(--graphite);
+  cursor: default;
+  opacity: 0.6;
+}
+
+.preview-pane {
+  overflow: auto;
+  background: var(--paper);
+}
+
+.preview-pane:focus-visible {
+  outline-offset: -2px;
+}
+
+/* In-app only: room to scroll past the end, an empty-state hint, and the
+   zoom buttons' size (app.js; the toolbar and status bar keep theirs). */
+.preview-pane .page {
+  padding: 36px 32px 30vh;
+  zoom: var(--zoom, 1);
+}
+
+.preview-pane .page:empty::before {
+  content: "Nothing here yet. Start writing, open a file with Ctrl+O, or drop a Markdown file onto this window.";
+  color: var(--graphite);
+  font-style: italic;
+}
+
+/* Reading aloud: the blocks being read are tinted, the tint reaching a little
+   into the margins (sideways only, so neighbouring list items don't overlap). */
+@media screen {
+  .preview-pane .is-reading,
+  .summary-body .is-reading {
+    background: var(--reading);
+    box-shadow: -8px 0 0 var(--reading), 8px 0 0 var(--reading);
+  }
+}
+
+/* -------------------------------------------------------------- status bar */
+
+.statusbar {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 4px 16px 5px;
+  border-top: 1px solid var(--rule);
+  color: var(--graphite);
+  font-size: 12px;
+  user-select: none;
+}
+
+.status-left {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 10px;
+}
+
+#status-path,
+#status-message {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#status-message {
+  color: var(--ink);
+}
+
+#status-action,
+.status-reading button,
+.status-update button {
+  flex: none;
+  padding: 0;
+  border: 0;
+  color: var(--pencil);
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+#status-action:hover,
+.status-reading button:hover,
+.status-update button:hover {
+  background: none;
+}
+
+/* Reading aloud: what is being read, then Pause and Stop. */
+.status-reading {
+  display: flex;
+  min-width: 0;
+  gap: 10px;
+}
+
+/* A newer version: what it is, then Get it and Skip. */
+.status-update {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  color: var(--ink);
+}
+
+#reading-text {
+  max-width: 42vw;
+  overflow: hidden;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.statusbar [hidden] {
+  display: none;
+}
+
+.status-right {
+  display: flex;
+  flex: none;
+  gap: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------- summary panel */
+
+/* The summary: a column of the preview's paper beside the document, titled
+   like a tab (italic serif), the summary set like the preview, a size
+   smaller. Its foot is the desk, as the settings dialog's. */
+.summary-panel {
+  position: relative;
+  z-index: 2; /* over the workspace, where it covers it (a narrow window) */
+  grid-row: 2;
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
+  /* The width dragged to (app.js, --summary-width), else about a third of the
+     window; never under 260px, and leaving the document 360px. */
+  width: clamp(260px, var(--summary-width, clamp(300px, 32vw, 460px)), max(260px, 100vw - 360px));
+  min-height: 0;
+  border-left: 1px solid var(--rule);
+  background: var(--paper);
+}
+
+.summary-panel[hidden] {
+  display: none;
+}
+
+/* The panel's left edge, to drag: a grab area wider than the line, leaning
+   into the panel, away from the preview's scrollbar. It lights up as the
+   bar between editor and preview does. */
+.summary-resizer {
+  position: absolute;
+  inset: 0 auto 0 -1px;
+  z-index: 3;
+  width: 7px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.summary-resizer::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 -1px;
+  width: 3px;
+  background: var(--pencil);
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+
+.summary-resizer:hover::after {
+  opacity: 1;
+  transition-delay: 150ms;
+}
+
+.summary-resizer:focus-visible {
+  outline: none;
+}
+
+.summary-resizer:focus-visible::after,
+body.resizing .summary-resizer::after {
+  opacity: 1;
+  transition-delay: 0ms;
+}
+
+.summary-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 7px 8px 6px 20px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.summary-heading {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.summary-head h2 {
+  flex: none;
+  margin: 0;
+  font: italic 500 17px/1.2 var(--font-serif);
+}
+
+.summary-source {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--graphite);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The document's own instructions for its summaries: a line under the head
+   that unfolds into a field. Folded, the line shows them as far as they fit. */
+.summary-instructions {
+  flex: none;
+  border-bottom: 1px solid var(--rule);
+  font-size: 12.5px;
+}
+
+.summary-instructions > summary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 16px 6px 21px;
+  color: var(--graphite);
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.summary-instructions > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* A chevron: pointing right folded, down unfolded. */
+.summary-instructions > summary::before {
+  content: "";
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+  transition: transform 120ms ease-out;
+}
+
+.summary-instructions[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.summary-instructions > summary:hover {
+  color: var(--ink);
+}
+
+.summary-instructions > summary:focus-visible {
+  outline: 2px solid var(--pencil);
+  outline-offset: -2px;
+}
+
+.summary-instructions > summary > span:first-of-type {
+  flex: none;
+}
+
+.summary-instructions-preview {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.summary-instructions-preview.is-none {
+  color: var(--graphite);
+  opacity: 0.8;
+}
+
+.summary-instructions[open] .summary-instructions-preview {
+  display: none;
+}
+
+.summary-instructions textarea {
+  display: block;
+  box-sizing: border-box;
+  width: calc(100% - 36px);
+  min-height: 60px;
+  max-height: 40vh;
+  margin: 0 16px 0 20px;
+  padding: 6px 8px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 13px/1.45 var(--font-ui);
+  resize: vertical;
+}
+
+.summary-instructions textarea::placeholder {
+  color: var(--graphite);
+  opacity: 0.8;
+}
+
+.summary-instructions textarea:focus-visible {
+  border-color: var(--pencil);
+  outline: 1px solid var(--pencil);
+  outline-offset: 0;
+}
+
+.summary-instructions-note {
+  margin: 6px 16px 10px 20px;
+  color: var(--graphite);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.summary-body {
+  flex: 1;
+  min-height: 0;
+  padding: 18px 22px 28px 20px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule) transparent;
+}
+
+.summary-body .page {
+  font-size: 15px;
+  zoom: var(--zoom, 1); /* with the document (app.js zoom buttons) */
+}
+
+.summary-foot {
+  display: grid;
+  gap: 8px;
+  padding: 10px 16px 12px 20px;
+  border-top: 1px solid var(--rule);
+  background: var(--desk);
+}
+
+.summary-plan {
+  margin: 0;
+  color: var(--graphite);
+  font-size: 12px;
+}
+
+.summary-plan[hidden] {
+  display: none;
+}
+
+.summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.summary-actions button {
+  padding-inline: 8px; /* the four fit on one row at the usual width */
+  border-color: var(--rule);
+}
+
+.summary-actions button:disabled {
+  opacity: 0.45;
+  background: none;
+  cursor: default;
+}
+
+/* A text link that is a button: Manage usage, Summary Settings…. */
+button.link {
+  padding: 0;
+  border: 0;
+  color: var(--pencil);
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+button.link:hover {
+  background: none;
+}
+
+/* A narrow window: the summary covers the document instead of squeezing it. */
+@media (max-width: 799px) {
+  body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .summary-panel {
+    grid-column: 1;
+    width: auto;
+    border-left: 0;
+  }
+
+  .summary-resizer {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------ drag & drop */
+
+.drop-overlay {
+  position: fixed;
+  inset: 10px;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--pencil);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  color: var(--pencil);
+  font: italic 500 20px var(--font-serif);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+
+body.drag-over .drop-overlay {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drop-overlay,
+  .splitter::after {
+    transition: none;
+  }
+}
+
+/* ------------------------------------------------------- settings dialog */
+
+/* Read Aloud Settings: a sheet of the preview's paper over the desk, titled
+   like a tab (italic serif). Labels left, controls right; one column when
+   the window is narrow. */
+.settings {
+  width: min(580px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 18px 48px rgb(15 20 30 / 0.22);
+}
+
+.settings::backdrop {
+  background: rgb(15 18 24 / 0.32);
+}
+
+.settings[open] {
+  display: flex;
+}
+
+.settings form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.settings-head {
+  padding: 18px 24px 4px;
+}
+
+.settings h2 {
+  margin: 0;
+  font: italic 500 20px/1.2 var(--font-serif);
+}
+
+.settings-body {
+  flex: 1;
+  min-height: 0;
+  padding: 0 24px 12px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.settings h3 {
+  margin: 18px 0 6px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--graphite);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.field {
+  display: grid;
+  grid-template-columns: 172px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 5px 0;
+}
+
+.field-row {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+
+.field-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings input[type="text"],
+.settings input[type="password"],
+.settings select {
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+
+.settings input::placeholder {
+  color: var(--graphite);
+  opacity: 0.8;
+}
+
+.settings input:focus-visible,
+.settings select:focus-visible,
+.settings textarea:focus-visible {
+  border-color: var(--pencil);
+  outline: 1px solid var(--pencil);
+  outline-offset: 0;
+}
+
+/* A field with its label above it: the summary prompt. */
+.field-block {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.settings textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 120px;
+  max-height: 50vh;
+  padding: 6px 8px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 12.5px/1.5 var(--font-ui);
+  resize: vertical;
+}
+
+.field-note {
+  margin: 2px 0 6px;
+  color: var(--graphite);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* The whole prompt, as MD++ would send it with these settings. */
+.prompt-example {
+  margin: 2px 0 4px;
+  font-size: 12px;
+}
+
+.prompt-example > summary {
+  width: fit-content;
+  color: var(--pencil);
+  cursor: pointer;
+}
+
+.prompt-example pre {
+  max-height: 240px;
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  overflow: auto;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--desk);
+  color: var(--ink);
+  font: 11.5px/1.5 var(--font-mono);
+  white-space: pre-wrap;
+  scrollbar-width: thin;
+}
+
+.settings .field-row button,
+#set-check {
+  flex: none;
+  border-color: var(--rule);
+}
+
+.check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 0;
+}
+
+.check input {
+  margin: 0;
+  accent-color: var(--pencil);
+}
+
+.hint {
+  margin: 0 0 6px 184px;
+  color: var(--graphite);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.check + .hint {
+  margin-left: 24px;
+}
+
+.service-status {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+/* A dot says how the check went: green, red, or graphite while checking. */
+.service-status:not(:empty)::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--graphite);
+  vertical-align: 1px;
+}
+
+.service-status[data-state="good"]::before {
+  background: var(--ok);
+}
+
+.service-status[data-state="bad"] {
+  color: var(--alert);
+}
+
+.service-status[data-state="bad"]::before {
+  background: var(--alert);
+}
+
+/* Waiting for an answer: the dot breathes. */
+.service-status[data-state="busy"]::before {
+  animation: breathe 1.2s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .service-status[data-state="busy"]::before {
+    animation: none;
+  }
+}
+
+/* An account in Summary Settings: who is signed in, and the buttons to sign
+   in or out. Continue with ChatGPT is set in ChatGPT's own black and white. */
+.account-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+
+.account-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.account-row button {
+  flex: none;
+  border-color: var(--rule);
+}
+
+.account-row button[hidden] {
+  display: none;
+}
+
+.account-row .chatgpt-button {
+  border-color: light-dark(#0d0d0d, #ffffff);
+  background: light-dark(#0d0d0d, #ffffff);
+  color: light-dark(#ffffff, #0d0d0d);
+  font-weight: 600;
+}
+
+.account-row .chatgpt-button:hover {
+  background: light-dark(#333333, #e3e3e3);
+}
+
+.settings code {
+  font: 12px var(--font-mono);
+}
+
+.hint button.link[hidden] {
+  display: none;
+}
+
+/* A short message in the settings' style: "You're using your ChatGPT plan". */
+.settings.notice {
+  width: min(440px, calc(100vw - 32px));
+}
+
+.notice .settings-body p {
+  margin: 10px 0 6px;
+  line-height: 1.5;
+}
+
+.notice .settings-foot button:not(.primary) {
+  border-color: var(--rule);
+}
+
+.settings-foot .spacer {
+  flex: 1;
+}
+
+.settings-foot {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 12px 24px;
+  border-top: 1px solid var(--rule);
+  background: var(--desk);
+  border-radius: 0 0 10px 10px;
+}
+
+button.primary {
+  min-width: 84px;
+  background: var(--pencil);
+  color: var(--pencil-ink);
+  font-weight: 600;
+}
+
+button.primary:hover {
+  background: color-mix(in srgb, var(--pencil) 88%, var(--ink));
+}
+
+@media (max-width: 560px) {
+  .field {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .hint {
+    margin-left: 0;
+  }
+}
+
+/* ------------------------------------------------------------------ print */
+
+/* File › Print prints the active tab's preview, typeset like the PDF export:
+   light colours (the dark theme is screen-only), 11pt, page numbers below. */
+@media print {
+  :root,
+  :root[data-theme] {
+    color-scheme: light;
+  }
+
+  @page {
+    margin: 22mm 25mm;
+    background: #fff; /* the margins too, not the window's grey */
+
+    @bottom-center {
+      content: counter(page);
+      color: #5d6470;
+      font: 9pt Georgia, serif;
+    }
+  }
+
+  html,
+  body {
+    height: auto;
+  }
+
+  /* Explicit, or the window's grey startup background shows through. */
+  html {
+    background: var(--paper);
+  }
+
+  body {
+    display: block;
+    overflow: visible;
+    background: none;
+  }
+
+  .toolbar,
+  .statusbar,
+  .summary-panel,
+  .drop-overlay,
+  .editor-mirror,
+  .find-bar,
+  .workspace .editor-pane,
+  .workspace .splitter {
+    display: none;
+  }
+
+  .workspace,
+  .workspace[data-view] .preview-pane {
+    display: block;
+    overflow: visible;
+    background: none;
+  }
+
+  .preview-pane .page {
+    max-width: none;
+    padding: 0;
+    font-size: 11pt;
+    zoom: 1;
+  }
+
+  .preview-pane .page:empty::before {
+    content: none;
+  }
+}

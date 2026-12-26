@@ -1,0 +1,298 @@
+/* Exported pages (HTML and PDF), in the look of md2pdf (C:\Tools\md2pdf.py):
+   a plain sans-serif page, a blue rule above each section, soft grey boxes
+   for code, tables and folded sections, a soft blue one for quotations.
+   Code colours come from syntax.css. Light only: exports are for reading,
+   printing and sharing. */
+
+:root {
+  color-scheme: light;
+  --ink: #1f2328;
+  --muted: #59636e;
+  --line: #d8dee4;
+  --accent: #2a78d6;
+  --accent-soft: #f2f7fd;
+  --table-head: #f3f5f7;
+  --graphite: var(--muted); /* syntax.css: comments */
+}
+
+html {
+  background: #ffffff;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 10.5pt;
+  line-height: 1.55;
+  hyphens: manual;
+  overflow-wrap: break-word;
+}
+
+main {
+  max-width: 100%;
+}
+
+/* On screen (the HTML export): a column in the middle of the window. */
+@media screen {
+  main {
+    max-width: 52rem;
+    margin: 0 auto;
+    padding: 48px 24px 72px;
+  }
+
+  /* A table wider than the window scrolls on its own, not the whole page. */
+  table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  line-height: 1.25;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+h1 {
+  font-size: 24pt;
+  margin: 0 0 4pt;
+  letter-spacing: -0.01em;
+}
+
+* + h1 {
+  margin-top: 22pt; /* a second title further down */
+}
+
+/* The line under the title reads as its subtitle. */
+h1 + p {
+  color: var(--muted);
+  margin-top: 0;
+}
+
+h2 {
+  font-size: 16pt;
+  margin: 22pt 0 8pt;
+  padding-top: 8pt;
+  border-top: 1.5pt solid var(--accent);
+}
+
+h3 {
+  font-size: 12.5pt;
+  margin: 16pt 0 6pt;
+}
+
+h4 {
+  font-size: 11pt;
+  margin: 12pt 0 4pt;
+}
+
+h5,
+h6 {
+  font-size: 10.5pt;
+  margin: 10pt 0 4pt;
+  color: var(--muted);
+}
+
+p,
+li {
+  orphans: 3;
+  widows: 3;
+}
+
+p {
+  margin: 0 0 7pt;
+}
+
+ul,
+ol {
+  margin: 0 0 8pt;
+  padding-left: 20pt;
+}
+
+li {
+  margin: 2pt 0;
+}
+
+li > ul,
+li > ol {
+  margin-bottom: 0;
+}
+
+/* Task lists: the box stands in for the bullet. */
+li:has(> input[type="checkbox"]),
+li:has(> p:first-child > input[type="checkbox"]) {
+  list-style: none;
+}
+
+li input[type="checkbox"] {
+  margin: 0 0.5em 0 -1.4em;
+  vertical-align: -0.1em;
+  accent-color: var(--accent);
+  pointer-events: none;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+strong {
+  font-weight: 650;
+}
+
+code,
+kbd,
+samp {
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 9.5pt;
+  background: #f3f5f7;
+  padding: 0.5pt 3pt;
+  border-radius: 3pt;
+}
+
+pre {
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 9pt;
+  background: #f6f8fa;
+  border: 0.75pt solid var(--line);
+  border-radius: 4pt;
+  padding: 7pt 9pt;
+  white-space: pre-wrap;
+  break-inside: avoid;
+}
+
+pre code {
+  background: none;
+  padding: 0;
+  font-size: inherit;
+}
+
+img,
+video {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 10pt auto 12pt;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+table {
+  border-collapse: collapse;
+  margin: 6pt 0 10pt;
+  font-size: 9.5pt;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+thead {
+  display: table-header-group; /* repeated at the top of each page */
+}
+
+th,
+td {
+  border: 0.75pt solid var(--line);
+  padding: 3pt 7pt;
+  vertical-align: top;
+}
+
+th {
+  background: var(--table-head);
+  font-weight: 600;
+}
+
+/* Tables longer than 12 rows may break across pages. */
+table:has(> tbody > tr:nth-child(12)) {
+  break-inside: auto;
+  page-break-inside: auto;
+}
+
+tr {
+  break-inside: avoid;
+}
+
+blockquote {
+  margin: 10pt 0 12pt;
+  padding: 7pt 11pt;
+  background: var(--accent-soft);
+  border-left: 3pt solid var(--accent);
+  border-radius: 0 4pt 4pt 0;
+  break-inside: avoid;
+}
+
+blockquote p:last-child {
+  margin-bottom: 0;
+}
+
+details {
+  margin: 8pt 0 12pt;
+  padding: 6pt 11pt 4pt;
+  border: 0.75pt solid var(--line);
+  border-radius: 4pt;
+  background: #fafbfc;
+}
+
+summary {
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 4pt;
+  list-style: none;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+/* On screen the summary is what opens the section, so it looks clickable. */
+@media screen {
+  summary {
+    cursor: pointer;
+  }
+
+  summary::before {
+    content: "▸ ";
+  }
+
+  details[open] > summary::before {
+    content: "▾ ";
+  }
+}
+
+hr {
+  border: none;
+  border-top: 0.75pt solid var(--line);
+  margin: 14pt 0;
+}
+
+/* Formulas (KaTeX; html.js adds its stylesheet and the fonts the page uses). */
+.katex {
+  font-size: 1.12em;
+}
+
+.katex-display {
+  margin: 9pt 0 11pt;
+  padding: 1pt 0;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+/* On screen, a formula wider than the window scrolls on its own. */
+@media screen {
+  .katex-display {
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+}
+
+.katex-error {
+  color: #b42318 !important; /* over KaTeX's inline colour */
+}

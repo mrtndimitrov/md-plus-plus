@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The page's desk colour (styles.css, --desk), behind the status and
+         navigation bars and on the splash screen; values-night has the dark one. -->
+    <color name="desk">#EEF0F2</color>
+</resources>
